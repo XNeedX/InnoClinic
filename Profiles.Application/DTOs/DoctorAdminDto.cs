@@ -1,6 +1,7 @@
-﻿namespace Profiles.Application.DTOs;
+namespace Profiles.Application.DTOs;
 
 public sealed record DoctorAdminDto(
+    Guid Id,
     string? PhotoPath,
     string FirstName,
     string LastName,

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Profiles.Application.Abstractions;
+using Profiles.Infrastructure.Consumers;
 using Profiles.Infrastructure.Options;
 using Profiles.Infrastructure.Repositories;
 
@@ -30,6 +31,7 @@ public static class DependencyInjection
 
         services.AddMassTransit(x =>
         {
+            x.AddConsumer<OfficeStaffConsumer>().Endpoint(endpoint => endpoint.ConcurrentMessageLimit = 1);
             x.UsingRabbitMq((context, cfg) =>
             {
                 cfg.Host(configuration["RabbitMQ:Host"], "/", h =>
@@ -38,6 +40,7 @@ public static class DependencyInjection
                     h.Password(configuration["RabbitMQ:Password"]);
                 });
 
+                cfg.UseMessageRetry(retry => retry.Intervals(500, 1000, 3000));
                 cfg.ConfigureEndpoints(context);
             });
         });

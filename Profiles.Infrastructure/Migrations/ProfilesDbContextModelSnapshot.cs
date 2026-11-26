@@ -170,6 +170,13 @@ namespace InnoClinic.Profiles.Api.Migrations
                     b.Property<string>("PhotoPath")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("Active");
+
                     b.HasKey("Id");
 
                     b.ToTable("Receptionists", (string)null);

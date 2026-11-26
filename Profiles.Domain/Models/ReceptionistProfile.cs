@@ -10,4 +10,5 @@ public class Receptionist
     public string? MiddleName { get; set; }
     public string Email { get; set; } = null!;
     public string OfficeAddress { get; set; } = null!;
+    public string Status { get; set; } = "Active";
 }

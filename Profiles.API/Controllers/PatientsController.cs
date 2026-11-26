@@ -5,6 +5,7 @@ using Profiles.Application.DTOs;
 using Profiles.Presentation.Responses;
 using Profiles.Application.Mappings;
 using Microsoft.AspNetCore.Authorization;
+using System.Net;
 
 namespace Profiles.Presentation.Controllers;
 
@@ -14,13 +15,16 @@ public class PatientsController : ApiController
 {
     private readonly IPatientService _patientService;
     private readonly IValidator<CreatePatientDto> _createValidator;
+    private readonly IHttpClientFactory _clients;
 
     public PatientsController(
         IPatientService patientService,
-        IValidator<CreatePatientDto> createValidator)
+        IValidator<CreatePatientDto> createValidator,
+        IHttpClientFactory clients)
     {
         _patientService = patientService;
         _createValidator = createValidator;
+        _clients = clients;
     }
 
     [HttpPost("confirm")]
@@ -92,9 +96,33 @@ public class PatientsController : ApiController
 
     [HttpGet("{id:guid}")]
     [Authorize(Roles = "Doctor, Receptionist")]
-    public async Task<IActionResult> GetProfileById(Guid id)
+    public async Task<IActionResult> GetProfileById(Guid id, CancellationToken cancellationToken)
     {
+        if (!User.IsInRole("Receptionist"))
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"api/DoctorPortal/patients/{id}/access");
+                request.Headers.TryAddWithoutValidation("Authorization", Request.Headers.Authorization.ToString());
+                using var response = await _clients.CreateClient("Appointments").SendAsync(request, cancellationToken);
+                if (response.StatusCode == HttpStatusCode.NotFound) return NotFound();
+                if (response.StatusCode != HttpStatusCode.NoContent) return StatusCode(502);
+            }
+            catch (HttpRequestException) { return StatusCode(502); }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return StatusCode(502); }
+        }
+
         var result = await _patientService.GetPatientByIdAsync(id);
         return HandleResult(result);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "Receptionist")]
+    [Produces("application/json")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<PatientCatalogItemDto>>>> GetPatientCatalog(
+        CancellationToken cancellationToken)
+    {
+        var patients = await _patientService.GetPatientCatalogAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<PatientCatalogItemDto>>.Success(patients));
     }
 }

@@ -5,5 +5,6 @@ public record ReceptionistProfileDto(
     string? FirstName,
     string? LastName,
     string? MiddleName,
-    string? OfficeAddress
+    string? OfficeAddress,
+    string Status
 );

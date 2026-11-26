@@ -16,5 +16,6 @@ public interface IPatientService
     Task<Result<PatientProfile>> CreateInitialAsync(string email);
     Task<Result<PatientProfileDto>> GetByAccountIdAsync(string accountId);
     Task<Result<PatientProfileDto>> GetPatientByIdAsync(Guid id);
+    Task<IReadOnlyList<PatientCatalogItemDto>> GetPatientCatalogAsync(CancellationToken cancellationToken);
 }
 

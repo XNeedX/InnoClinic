@@ -1,4 +1,4 @@
-﻿using InnoClinic.Contracts.Events.Profiles;
+using InnoClinic.Contracts.Events.Profiles;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Profiles.Application.Abstractions;
@@ -81,9 +81,40 @@ internal class DoctorService : IDoctorService
         return Result<DoctorAdminDto>.Success(doctor.ToAdminViewResponse());
     }
 
-    public async Task<Result> UpdateDoctorAsync(Guid id, UpdateDoctorDto request)
+    public async Task<Result<DoctorAdminDto>> GetOwnDoctorProfileAsync(string accountId, string? verifiedEmail)
     {
-        var doctor = await _doctorRepository.GetByIdAsync(id);
+        var doctor = await FindOwnProfileAsync(accountId, verifiedEmail);
+        return doctor is null
+            ? DoctorErrors.NotFound
+            : Result<DoctorAdminDto>.Success(doctor.ToAdminViewResponse());
+    }
+
+    private async Task<DoctorProfile?> FindOwnProfileAsync(string accountId, string? verifiedEmail)
+    {
+        var profiles = _doctorRepository.Query();
+        var linked = await profiles.Where(doctor => doctor.AccountId == accountId).Take(2).ToListAsync();
+        if (linked.Count != 0 || string.IsNullOrWhiteSpace(verifiedEmail))
+            return linked.Count == 1 ? linked[0] : null;
+
+        // Older doctor profiles only have an email. Use the verified identity claim
+        // and only fall back for profiles that have never been linked to an account.
+        var email = verifiedEmail.Trim().ToLowerInvariant();
+        var matches = await profiles.Where(doctor =>
+            (doctor.AccountId == null || doctor.AccountId == "") && doctor.Email.ToLower() == email)
+            .Take(2)
+            .ToListAsync();
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
+    public async Task<Result> UpdateDoctorAsync(
+        Guid id, UpdateDoctorDto request, string? accountId = null, string? verifiedEmail = null)
+    {
+        var doctor = accountId is null
+            ? await _doctorRepository.GetByIdAsync(id)
+            : await FindOwnProfileAsync(accountId, verifiedEmail);
+
+        if (accountId is not null && doctor?.Id != id)
+            return DoctorErrors.UpdateForbidden;
 
         if (doctor == null)
             return DoctorErrors.NotFound;

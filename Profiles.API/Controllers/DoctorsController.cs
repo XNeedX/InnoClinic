@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+using System.Security.Claims;
+using FluentValidation;
 using Profiles.Application.DTOs;
 using Profiles.Application.Abstractions;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,25 @@ public class DoctorsController : ApiController
         return HandleResult(result);
     }
 
+    [HttpGet("{id:guid}/profile")]
+    [Authorize(Roles = "Receptionist")]
+    [ProducesResponseType(typeof(ApiResponse<DoctorAdminDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStaffDoctorProfile(Guid id)
+    {
+        return HandleResult(await _doctorService.GetDoctorProfileForAdminAsync(id));
+    }
+
+    [HttpGet("me")]
+    [Authorize(Roles = "Doctor")]
+    [ProducesResponseType(typeof(ApiResponse<DoctorAdminDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetOwnDoctorProfile()
+    {
+        var accountId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(accountId)) return Forbid();
+
+        return HandleResult(await _doctorService.GetOwnDoctorProfileAsync(accountId, GetVerifiedEmail()));
+    }
+
     [HttpPut("{id:guid}")]
     [Authorize(Roles = "Doctor, Receptionist")]
     public async Task<IActionResult> UpdateDoctorProfile(Guid id, [FromBody] UpdateDoctorDto request)
@@ -73,7 +93,18 @@ public class DoctorsController : ApiController
         if (!validationResult.IsValid)
             return HandleValidationFailure(validationResult.ToDictionary());
 
-        var result = await _doctorService.UpdateDoctorAsync(id, request);
+        var isReceptionist = User.IsInRole("Receptionist");
+        var accountId = isReceptionist
+            ? null
+            : User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!isReceptionist && string.IsNullOrEmpty(accountId)) return Forbid();
+
+        var result = await _doctorService.UpdateDoctorAsync(id, request, accountId, GetVerifiedEmail());
         return HandleResult(result, "Profile updated successfully");
     }
+
+    private string? GetVerifiedEmail() =>
+        bool.TryParse(User.FindFirstValue("email_verified"), out var verified) && verified
+            ? User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email")
+            : null;
 }

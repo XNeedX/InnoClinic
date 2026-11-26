@@ -188,4 +188,19 @@ internal class PatientService : IPatientService
 
         return Result<PatientProfileDto>.Success(profile.ToPatientViewResponse());
     }
+
+    public async Task<IReadOnlyList<PatientCatalogItemDto>> GetPatientCatalogAsync(CancellationToken cancellationToken)
+    {
+        return await _patientRepository.Query()
+            .OrderBy(patient => patient.LastName)
+            .ThenBy(patient => patient.FirstName)
+            .ThenBy(patient => patient.Id)
+            .Select(patient => new PatientCatalogItemDto(
+                patient.Id,
+                patient.FirstName,
+                patient.LastName,
+                patient.MiddleName,
+                patient.PhoneNumber))
+            .ToListAsync(cancellationToken);
+    }
 }

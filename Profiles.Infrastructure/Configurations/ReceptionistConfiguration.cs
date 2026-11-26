@@ -29,5 +29,10 @@ public class ReceptionistConfiguration : IEntityTypeConfiguration<Receptionist>
         builder.Property(e => e.OfficeAddress)
             .IsRequired()
             .HasMaxLength(250);
+
+        builder.Property(e => e.Status)
+            .IsRequired()
+            .HasMaxLength(30)
+            .HasDefaultValue("Active");
     }
 }
